@@ -104,7 +104,7 @@ class OverlayService : Service() {
     }
 
     private fun refreshNotification() {
-        val key = listOf(Store.state.track, Store.settings.locked, Store.settings.overlayOn, Store.settings.webOn)
+        val key = listOf(Store.state.track, Store.state.art, Store.settings.theme, Store.settings.locked, Store.settings.overlayOn, Store.settings.webOn)
         if (key == posted) return
         posted = key
         getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification())
@@ -120,10 +120,12 @@ class OverlayService : Service() {
             else -> "Ketuk lirik untuk tombol, tarik kartu untuk geser"
         }
         val b = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat)
+            .setSmallIcon(R.drawable.lu_audio_lines)
             .setContentTitle(track?.let { "${it.title} · ${it.artist}" } ?: "Lirika aktif")
             .setContentText(hint)
             .setContentIntent(open)
+            .setLargeIcon(Store.state.art)
+            .setColor(s.theme.aksi)
             .setOngoing(true)
             .setShowWhen(false)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -136,7 +138,7 @@ class OverlayService : Service() {
 
     private fun action(label: String, act: String): Notification.Action {
         val pi = PendingIntent.getForegroundService(this, act.hashCode(), intent(this, act), PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_stat), label, pi).build()
+        return Notification.Action.Builder(Icon.createWithResource(this, R.drawable.lu_audio_lines), label, pi).build()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

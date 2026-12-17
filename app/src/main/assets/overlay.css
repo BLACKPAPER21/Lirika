@@ -1,20 +1,22 @@
-:root { --text: #f6f1e4; --accent: #ffc53d; --font: 40px; --align: center; --sing: 2s; --type: 1s; }
+@font-face { font-family: "Source Sans 3"; src: url(/source_sans_3.ttf); font-weight: 200 900; }
+@font-face { font-family: Lora; src: url(/lora_italic.ttf); font-weight: 400 700; font-style: italic; }
+:root { --text: #fff7e9; --accent: #ffc55f; --card: #101222db; --font: 40px; --align: center; --sing: 2s; --type: 1s; }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; background: transparent; overflow: hidden; }
 body {
   display: flex; flex-direction: column; padding: 24px; gap: 16px; color: var(--text);
-  font: 700 var(--font)/1.25 Roboto, "Segoe UI", system-ui, sans-serif;
+  font: 700 var(--font)/1.25 "Source Sans 3", Roboto, "Segoe UI", system-ui, sans-serif;
   text-shadow: 0 2px 6px rgba(0, 0, 0, .9);
 }
 #dots { position: fixed; inset: 0; width: 100%; height: 100%; }
 
 #card { position: relative; display: flex; align-items: center; gap: 20px; padding: 14px 18px 18px;
-  background: rgba(16, 27, 51, .78); border-radius: 18px; overflow: hidden; text-shadow: none; font-size: 22px; }
+  background: var(--card); border-radius: 18px; overflow: hidden; text-shadow: none; font-size: 22px; }
 #card[hidden], #brand[hidden] { display: none; }
 #who { flex: 1; min-width: 0; }
 #title, #artist { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #artist { font-size: 18px; font-weight: 400; opacity: .75; }
-#brand b { color: var(--accent); }
+#brand { font: italic 600 26px Lora, serif; }
 #bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255, 255, 255, .15); }
 #bar i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); }
 
@@ -22,9 +24,10 @@ body {
   -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
   mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); }
 #lines { position: absolute; left: 0; right: 0; top: 50%; text-align: var(--align); transition: transform .5s cubic-bezier(.22, 1, .36, 1); }
-#lines div { padding: .22em .3em; opacity: .5; transition: opacity .4s, color .4s; }
-#lines.plain div { opacity: .95; }
-#lines .on { opacity: 1; color: var(--accent); }
+/* Baris yang tidak aktif lebih kecil, sama seperti overlay di HP */
+#lines div { padding: .08em .3em; opacity: .55; transform: scale(.72); transform-origin: var(--align); transition: opacity .4s, color .4s, transform .25s; }
+#lines.plain div { opacity: .95; transform: none; }
+#lines .on { opacity: 1; transform: none; color: var(--accent); }
 #lines span { display: inline-block; white-space: pre; }
 
 .FADE { animation: fade .6s both; }

@@ -1,16 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ink">#101B33</color>
-    <color name="panel">#1A2847</color>
-    <color name="cream">#F6F1E4</color>
-    <color name="marigold">#FFC53D</color>
+    <!-- Cuma untuk sekejap sebelum layar pertama tampil; warna aslinya ada di Theme.kt. -->
+    <color name="dasar">#101222</color>
 
     <style name="Lirika" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/ink</item>
-        <item name="android:statusBarColor">@color/ink</item>
-        <item name="android:navigationBarColor">@color/ink</item>
-        <item name="android:colorAccent">@color/marigold</item>
-        <item name="android:textColorPrimary">@color/cream</item>
+        <item name="android:windowBackground">@color/dasar</item>
+        <item name="android:statusBarColor">@color/dasar</item>
+        <item name="android:navigationBarColor">@color/dasar</item>
     </style>
 
     <!-- windowIsTranslucent wajib supaya blur latar jendela bisa jalan. -->

@@ -77,7 +77,7 @@ class HttpServer(port: Int, private val handle: (Request) -> Response) : AutoClo
             append("HTTP/1.1 ${r.code} ${REASON[r.code] ?: "Error"}\r\n")
             append("Content-Type: ${r.type}\r\nContent-Length: ${r.body.size}\r\nConnection: close\r\n")
             append("Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n")
-            append("Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'\r\n\r\n")
+            append("Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'\r\n\r\n")
         }
 
         fun parse(head: String): Request? {

@@ -12,6 +12,7 @@ import id.lirika.Settings
 /** Latar overlay, termasuk kaca buram dan penggantinya di HP yang tidak bisa blur. */
 object Glass {
     const val BLUR_DP = 22
+    const val RADIUS = 20
 
     fun canBlur(ctx: Context): Boolean =
         Build.VERSION.SDK_INT >= 31 && ctx.getSystemService(WindowManager::class.java).isCrossWindowBlurEnabled
@@ -35,13 +36,21 @@ object Glass {
         Backdrop.CLEAR, Backdrop.LYRICS -> 0
     } * 255 / 100
 
+    /** Kotak polos mode Panel. [boost] membuat kartu lagu sedikit lebih pekat daripada panel liriknya. */
+    fun solid(s: Settings, radius: Float, boost: Float = 1f) = GradientDrawable().apply {
+        val alpha = if (s.backdrop == Backdrop.PANEL) (tint(s.backdrop, s.bgOpacity, false) * boost).toInt() else 0
+        setColor(withAlpha(s.bgColor, alpha.coerceAtMost(255)))
+        cornerRadius = radius
+    }
+
+    /** Selembar kaca untuk seluruh overlay; kosong di mode selain Kaca blur. */
     fun paint(into: GradientDrawable, s: Settings, blur: Boolean, dp: Float) {
-        val alpha = tint(s.backdrop, s.bgOpacity, blur)
         val glass = s.backdrop == Backdrop.GLASS
+        val alpha = if (glass) tint(s.backdrop, s.bgOpacity, blur) else 0
         val top = if (glass) LyricsView.mix(s.bgColor, Color.WHITE, 0.28f) else s.bgColor
         into.orientation = GradientDrawable.Orientation.TL_BR
         into.colors = intArrayOf(withAlpha(top, alpha), withAlpha(s.bgColor, alpha))
-        into.cornerRadius = 18 * dp
+        into.cornerRadius = RADIUS * dp
         into.setStroke(if (glass) dp.toInt().coerceAtLeast(1) else 0, 0x59FFFFFF)
     }
 

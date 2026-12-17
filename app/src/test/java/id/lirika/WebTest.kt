@@ -21,6 +21,7 @@ class WebTest {
         assertEquals(200, route("/").code)
         assertEquals(200, route("/state").code)
         assertEquals(200, route("/overlay.js", k = null).code)
+        assertEquals("fonts/lora_italic.ttf", route("/lora_italic.ttf", k = null).body.decodeToString())
         assertEquals(403, route("/", k = null).code)
         assertEquals(403, route("/state", k = "salah").code)
         assertEquals(403, route("/", host = "jahat.example:8787").code)

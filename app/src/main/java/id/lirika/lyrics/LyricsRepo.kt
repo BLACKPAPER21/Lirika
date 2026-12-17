@@ -1,6 +1,7 @@
 package id.lirika.lyrics
 
 import id.lirika.Track
+import id.lirika.artistAndTitle
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -38,10 +39,15 @@ class LyricsRepo(private val dir: File, private val http: (String) -> String? = 
         if (track.title.isBlank() || track.artist.isBlank()) return null
         val exact = getExact(track)
         if (exact != null && (exact.synced.isNotBlank() || exact.instrumental)) return exact
-        val title = enc(cleanTitle(track.title))
-        val artist = enc(firstArtist(track.artist))
-        val hits = request("search?track_name=$title&artist_name=$artist")?.let(::parseHits).orEmpty()
-        return best(hits, track.durationMs) ?: exact
+        return find(track.title, track.artist, track.durationMs)
+            // Aplikasi ala YouTube: judulnya "Artis - Judul", artisnya nama kanal.
+            ?: cleanTitle(track.title).artistAndTitle()?.let { (a, t) -> find(t, a, track.durationMs) }
+            ?: exact
+    }
+
+    private fun find(title: String, artist: String, durationMs: Long): Lyrics? {
+        val path = "search?track_name=${enc(cleanTitle(title))}&artist_name=${enc(firstArtist(artist))}"
+        return best(request(path)?.let(::parseHits).orEmpty(), durationMs)
     }
 
     private fun getExact(track: Track): Lyrics? {

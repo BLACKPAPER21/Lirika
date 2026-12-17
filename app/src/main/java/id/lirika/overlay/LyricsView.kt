@@ -6,7 +6,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Typeface
 import android.os.SystemClock
 import android.text.Layout
 import android.text.StaticLayout
@@ -16,6 +15,7 @@ import android.view.MotionEvent
 import android.view.View
 import id.lirika.Align
 import id.lirika.Backdrop
+import id.lirika.Fonts
 import id.lirika.Particles
 import id.lirika.Settings
 import id.lirika.Status
@@ -52,6 +52,8 @@ class LyricsView(
     context: Context,
     private val source: () -> Frame = ::storeFrame,
     private val interactive: Boolean = true,
+    /** Untuk pratinjau yang tampilannya tidak persis setelan, misalnya warna yang sedang dicoba. */
+    private val tweak: (Settings) -> Settings = { it },
 ) : View(context) {
 
     var onTap: () -> Unit = {}
@@ -60,7 +62,7 @@ class LyricsView(
 
     private val dp = resources.displayMetrics.density
     private val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        typeface = Fonts.bold
     }
     private val dots = Paint(Paint.ANTI_ALIAS_FLAG)
     private val kinetic = Kinetic(text, dp)
@@ -78,7 +80,7 @@ class LyricsView(
 
     override fun onDraw(c: Canvas) {
         val f = source()
-        val s = Store.settings
+        val s = tweak(Store.settings)
         val now = SystemClock.uptimeMillis()
         // Jeda panjang = habis tidur: anggap satu frame biasa, supaya scroll tidak meloncat.
         val dt = (now - lastDraw).let { if (it > 100) 16 else it } / 1000f
@@ -126,7 +128,7 @@ class LyricsView(
             val t = it.text.ifEmpty { if (it.timeMs >= 0) "♪" else " " }
             StaticLayout.Builder.obtain(t, 0, t.length, text, w).setAlignment(align).build()
         }
-        val gap = (s.fontSp * 0.55f * dp).toInt()
+        val gap = (s.fontSp * 0.2f * dp).toInt() // baris lain digambar mengecil, jadi jaraknya sudah ada
         tops = layouts.runningFold(0) { y, l -> y + l.height + gap }
         if (newSong) { scroll = 0f; manualUntil = 0 }
     }
@@ -146,12 +148,15 @@ class LyricsView(
         c.save()
         c.translate(0f, tops[i].toFloat())
         if (i == active) {
+            val grow = if (ValueAnimator.areAnimatorsEnabled()) Kinetic.easeOut((sinceMs / GROW_MS).coerceIn(0f, 1f)) else 1f
+            shrink(c, layout, grow)
             shadow(s, 1f)
             drawActive(c, layout, i, sinceMs, f, s, style)
         } else {
             // Baris yang baru lewat meredup pelan-pelan, bukan mati mendadak.
             val leaving = if (active >= 0 && i == active - 1) 1f - (sinceMs / 400f).coerceIn(0f, 1f) else 0f
             val dim = if (f.status == Status.SYNCED) 0.55f + 0.45f * leaving else 0.95f
+            if (f.status == Status.SYNCED) shrink(c, layout, leaving)
             shadow(s, dim * edge)
             paint(mix(s.textColor, s.accentColor, leaving), dim * edge)
             layout.draw(c)
@@ -204,6 +209,19 @@ class LyricsView(
             Style.SPLIT -> kinetic.split(c, l, sinceMs, s.accentColor)
             Style.FADE, Style.RANDOM -> full(c, l, s.accentColor, out)
         }
+    }
+
+    /** Baris yang tidak aktif lebih kecil, menempel ke sisi perataannya. [k] 0 = kecil, 1 = penuh. */
+    private fun shrink(c: Canvas, l: StaticLayout, k: Float) {
+        if (k >= 1f) return
+        val rtl = l.getParagraphDirection(0) == Layout.DIR_RIGHT_TO_LEFT
+        val x = when (l.alignment) {
+            Layout.Alignment.ALIGN_NORMAL -> if (rtl) l.width.toFloat() else 0f
+            Layout.Alignment.ALIGN_OPPOSITE -> if (rtl) 0f else l.width.toFloat()
+            else -> l.width / 2f
+        }
+        val size = REST_SCALE + (1 - REST_SCALE) * k
+        c.scale(size, size, x, l.height / 2f)
     }
 
     private fun full(c: Canvas, l: StaticLayout, color: Int, alpha: Float) {
@@ -324,6 +342,8 @@ class LyricsView(
     companion object {
         private const val PAD = 14f
         private const val ENTER_MS = 600f
+        private const val GROW_MS = 250f
+        private const val REST_SCALE = 0.72f
         private const val MANUAL_MS = 4000L
 
         fun mix(a: Int, b: Int, t: Float): Int {

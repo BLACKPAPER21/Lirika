@@ -8,6 +8,17 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Pemutar musik yang boleh dikenali, lihat media/Players.kt -->
+    <queries>
+        <intent><action android:name="android.media.browse.MediaBrowserService" /></intent>
+        <intent><action android:name="androidx.media3.session.MediaLibraryService" /></intent>
+        <intent><action android:name="androidx.media3.session.MediaSessionService" /></intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.APP_MUSIC" />
+        </intent>
+    </queries>
+
     <application
         android:name=".LirikaApp"
         android:allowBackup="false"
@@ -29,12 +40,18 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".ui.LookActivity" android:exported="false" />
+        <activity android:name=".ui.ColorActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ui.CastActivity" android:exported="false" />
+        <activity android:name=".ui.SettingsActivity" android:exported="false" />
+        <activity android:name=".ui.ThemeActivity" android:exported="false" />
+
         <activity
             android:name=".ui.SearchActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:taskAffinity=""
-            android:windowSoftInputMode="adjustResize|stateVisible" />
+            android:windowSoftInputMode="adjustResize|stateHidden" />
 
         <service
             android:name=".overlay.OverlayService"
@@ -58,7 +75,7 @@
         <service
             android:name=".overlay.OverlayTile"
             android:exported="true"
-            android:icon="@drawable/ic_stat"
+            android:icon="@drawable/lu_audio_lines"
             android:label="Lirika"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -70,7 +87,7 @@
         <service
             android:name=".overlay.LockTile"
             android:exported="true"
-            android:icon="@drawable/ic_lock"
+            android:icon="@drawable/lu_lock"
             android:label="Kunci lirik"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>

@@ -35,6 +35,7 @@ function apply(next, sent, got) {
   root.setProperty('--text', c.text);
   root.setProperty('--accent', c.accent);
   root.setProperty('--on-accent', c.onAccent);
+  root.setProperty('--card', c.bg + 'db'); // 86%, tanpa color-mix() supaya jalan di OBS lama
   document.body.classList.toggle('bare', c.bare);
   root.setProperty('--font', `${c.font * 2}px`);
   root.setProperty('--align', c.align);

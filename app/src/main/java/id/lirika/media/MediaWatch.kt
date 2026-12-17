@@ -21,11 +21,11 @@ import id.lirika.lyrics.LyricsLoader
  * Dipanggil hanya dari main thread.
  */
 object MediaWatch {
-    private val PLAYERS = setOf("com.spotify.music", "com.google.android.apps.youtube.music")
     private val main = Handler(Looper.getMainLooper())
     private val publishTrack = Runnable { pushTrack() }
     private val onSessions = MediaSessionManager.OnActiveSessionsChangedListener { watch(it.orEmpty()) }
-    private var owners: Set<Any> = emptySet()
+    private var owners: Set<Context> = emptySet()
+    private var labels: Map<String, String> = emptyMap()
     private var watched: List<Pair<MediaController, MediaController.Callback>> = emptyList()
 
     /** Mulai mengamati, atau baca ulang kalau sudah jalan. Pasangkan dengan [stop] dari [owner] yang sama. */
@@ -55,7 +55,7 @@ object MediaWatch {
 
     private fun watch(all: List<MediaController>) {
         watched.forEach { (c, cb) -> c.unregisterCallback(cb) }
-        watched = all.filter { it.packageName in PLAYERS }.map { c ->
+        watched = wanted(all).map { c ->
             val cb = object : MediaController.Callback() {
                 override fun onPlaybackStateChanged(state: PlaybackState?) = push()
                 override fun onMetadataChanged(metadata: MediaMetadata?) = push()
@@ -65,6 +65,15 @@ object MediaWatch {
             c to cb
         }
         push()
+    }
+
+    /** Pemutar musik didahulukan; aplikasi lain cuma ikut kalau pengguna memintanya. */
+    private fun wanted(all: List<MediaController>): List<MediaController> {
+        val ctx = owners.firstOrNull() ?: return emptyList()
+        val (music, other) = all.filter { it.packageName != ctx.packageName }.partition { Players.isMusic(ctx, it.packageName) }
+        val list = if (Store.settings.allPlayers) music + other else music
+        labels = list.associate { it.packageName to Players.label(ctx, it.packageName) }
+        return list
     }
 
     /** Yang sedang bunyi menang; kalau semua jeda, yang paling atas menurut sistem. */
@@ -93,20 +102,23 @@ object MediaWatch {
     )
 
     private fun pushTrack() {
-        val m = current()?.metadata ?: return
-        val title = m.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty().trim()
-        if (title.isEmpty()) return
+        val player = current() ?: return
+        val m = player.metadata ?: return
+        val title = m.getString(MediaMetadata.METADATA_KEY_TITLE) ?: m.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+        if (title.isNullOrBlank()) return
         val artist = m.getString(MediaMetadata.METADATA_KEY_ARTIST)
             ?: m.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
+            ?: m.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
         LyricsLoader.onTrack(
             Track(
-                title,
+                title.trim(),
                 artist.orEmpty().trim(),
                 m.getString(MediaMetadata.METADATA_KEY_ALBUM).orEmpty().trim(),
                 m.getLong(MediaMetadata.METADATA_KEY_DURATION).coerceAtLeast(0),
-            )
+            ).tidy()
         )
         val art = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: m.getBitmap(MediaMetadata.METADATA_KEY_ART)
-        Store.update { it.copy(art = art) }
+            ?: m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        Store.update { it.copy(art = art, source = labels[player.packageName].orEmpty()) }
     }
 }

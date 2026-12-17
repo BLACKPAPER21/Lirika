@@ -1,17 +1,14 @@
 package id.lirika.ui
 
-import android.app.Activity
-import android.os.Bundle
+import android.text.TextUtils
 import android.view.View
-import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import android.widget.BaseAdapter
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ListView
-import android.widget.TextView
-import android.widget.Toast
+import id.lirika.Fonts
+import id.lirika.R
 import id.lirika.Store
 import id.lirika.Track
 import id.lirika.lyrics.Hit
@@ -19,65 +16,59 @@ import id.lirika.lyrics.LyricsLoader
 import id.lirika.lyrics.LyricsRepo
 
 /** Cari manual di LRCLIB; pilihan disimpan sebagai lirik untuk lagu yang sedang diputar. */
-class SearchActivity : Activity() {
-    private var hits: List<Hit> = emptyList()
+class SearchActivity : Screen() {
     private var searchId = 0
     /** Lagu saat layar dibuka; tetap ini yang dipasangi lirik walau lagunya keburu ganti. */
-    private var track: Track? = null
+    private val track: Track? = Store.state.track
+    private val art = Store.state.art
     private lateinit var query: EditText
-    private lateinit var note: TextView
+    private lateinit var results: LinearLayout
 
-    private val rows = object : BaseAdapter() {
-        override fun getCount() = hits.size
-        override fun getItem(i: Int) = hits[i]
-        override fun getItemId(i: Int) = i.toLong()
-        override fun getView(i: Int, old: View?, parent: ViewGroup?): View {
-            val h = hits[i]
-            val kind = when {
-                h.lyrics.synced.isNotBlank() -> "Sinkron"
-                h.lyrics.instrumental -> "Instrumental"
-                else -> "Teks saja"
-            }
-            val time = h.durationSec.toInt().let { "%d:%02d".format(it / 60, it % 60) }
-            return column(14) {
-                stack(text(h.title, 16f, bold = true))
-                stack(text(listOf(h.artist, h.album).filter { it.isNotBlank() }.joinToString(" · "), 13f, MUTED))
-                stack(text("$kind · $time", 13f, if (h.lyrics.synced.isNotBlank()) MARIGOLD else MUTED), 2)
-            }
+    override fun build(): View {
+        results = column { }
+        val page = page(header("Cari lirik"), column { pad(20, 0); stack(searchBox()) }) {
+            stack(target(), 24)
+            stack(results, 30)
         }
+        if (query.text.isNotBlank()) search()
+        return page
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        val track = Store.state.track
-        this.track = track
-        query =EditText(this).apply {
+    private fun searchBox() = row {
+        background = rounded(skin.panel, 18)
+        pad(4, 4)
+        val clear = iconButton(R.drawable.lu_x, "Hapus tulisan", skin.redup, 19) { query.setText(""); edit() }
+        query = EditText(context).apply {
             hint = "Judul dan artis"
-            setHintTextColor(MUTED)
+            plain(18f, skin)
             setSingleLine()
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setText(track?.let { "${LyricsRepo.cleanTitle(it.title)} ${LyricsRepo.firstArtist(it.artist)}".trim() }.orEmpty())
             setSelection(text.length)
             setOnEditorActionListener { _, _, _ -> search(); true }
+            addTextChangedListener(afterChange { clear.visibility = if (it.isEmpty()) View.INVISIBLE else View.VISIBLE })
         }
-        note = text(
-            if (track == null) "Putar lagunya dulu, baru lirik pilihanmu bisa dipasang."
-            else "Lirik yang dipilih dipasang ke “${track.title}”.", 13f, MUTED)
-        val list = ListView(this).apply {
-            adapter = rows
-            setOnItemClickListener { _, _, i, _ -> choose(hits[i]) }
+        clear.visibility = if (query.text.isEmpty()) View.INVISIBLE else View.VISIBLE
+        side(iconButton(R.drawable.lu_search, "Cari", size = 21) { search() }, 48, 48)
+        fill(query, height = 48)
+        side(clear, 48, 48)
+    }
+
+    private fun target(): View {
+        if (track == null) return note("Putar lagunya dulu, baru lirik pilihanmu bisa dipasang.", 16f)
+        val cover = picture(R.drawable.lirika_logo).apply { scaleType = ImageView.ScaleType.CENTER_CROP; clipRound(15) }
+        if (art != null) cover.setImageBitmap(art)
+        val about = listOfNotNull(track.artist, track.durationMs.takeIf { it > 0 }?.let(::clock)).joinToString(DOT)
+        return column {
+            stack(text("Pilih lirik untuk lagu ini", 17f, skin.redup))
+            stack(row {
+                side(cover, 66, 66)
+                fill(column {
+                    stack(text(track.title, 22f, face = Fonts.bold).oneLine())
+                    stack(note(about, 16f).oneLine(), 2)
+                }, start = 15)
+            }, 16)
         }
-        setInsetContent(column(0) {
-            val head = column(16) {
-                stack(text("Cari lirik", 22f, bold = true))
-                stack(query, 8)
-                stack(button("Cari", filled = true) { search() }, 8)
-                stack(note, 10)
-            }
-            stack(head)
-            addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
-        })
-        if (query.text.isNotBlank()) search()
     }
 
     override fun onResume() {
@@ -90,35 +81,72 @@ class SearchActivity : Activity() {
         super.onPause()
     }
 
+    private fun keyboard() = getSystemService(InputMethodManager::class.java)
+
+    private fun edit() {
+        query.requestFocus()
+        query.setSelection(query.text.length)
+        keyboard().showSoftInput(query, 0)
+    }
+
     private fun search() {
         val q = query.text.toString()
         if (q.isBlank()) return
-        getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(query.windowToken, 0)
-        note.text = "Mencari…"
+        keyboard().hideSoftInputFromWindow(query.windowToken, 0)
+        show { stack(note("Mencari…", 16f)) }
         val id = ++searchId
         LyricsLoader.search(q) { result ->
-            runOnUiThread { if (id == searchId && !isDestroyed) show(result) }
+            runOnUiThread { if (id == searchId && !isDestroyed) show { outcome(result) } }
         }
     }
 
-    private fun show(result: Result<List<Hit>>) {
-        hits = result.getOrDefault(emptyList())
-        rows.notifyDataSetChanged()
-        note.text = when {
-            result.isFailure -> "Gagal mencari. Cek internet, lalu coba lagi."
-            hits.isEmpty() -> "Tidak ketemu. Coba judulnya saja, atau ejaan lain."
-            else -> "${hits.size} hasil. Ketuk untuk memasang."
+    private fun show(fill: LinearLayout.() -> Unit) {
+        results.removeAllViews()
+        results.fill()
+    }
+
+    private fun LinearLayout.outcome(result: Result<List<Hit>>) {
+        val hits = result.getOrDefault(emptyList())
+        when {
+            result.isFailure -> {
+                stack(status(R.drawable.lu_cloud_off, skin.peringatan, "Gagal mencari lirik", "Periksa koneksi internet, lalu coba cari lagi."))
+                stack(button("Coba lagi") { search() }, 28)
+            }
+            hits.isEmpty() -> {
+                stack(status(R.drawable.lu_search_x, skin.ikon, "Lirik tidak ditemukan", "Cek ejaan atau coba cari dengan judul lagunya saja."))
+                stack(button("Ubah pencarian") { edit() }, 28)
+            }
+            else -> {
+                stack(row { fill(heading("${hits.size} hasil", 20f)); side(note("Ketuk untuk memasang")) })
+                hits.forEachIndexed { i, h -> stack(hitRow(h), if (i == 0) 16 else 11) }
+            }
         }
+    }
+
+    private fun hitRow(h: Hit): View = column {
+        background = ripple(rounded(skin.panel, 18))
+        pad(16, 13, 18, 14)
+        val synced = h.lyrics.synced.isNotBlank()
+        val kind = if (synced) "Sinkron" else if (h.lyrics.instrumental) "Instrumental" else "Teks saja"
+        val about = listOf(h.artist, h.album, clock(h.durationSec.toLong() * 1000)).filter { it.isNotBlank() }.joinToString(DOT)
+        stack(row {
+            fill(text(h.title, 17f).oneLine())
+            side(icon(R.drawable.lu_chevron_right, skin.redup), 18, 18, start = 12)
+        })
+        stack(row {
+            fill(note(about).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
+            side(text(kind, 15f, if (synced) skin.aktif else skin.redup), start = 12)
+        }, 7)
+        onTap { choose(h) }
     }
 
     private fun choose(h: Hit) {
-        val track = track
-        if (track == null) {
-            Toast.makeText(this, "Belum ada lagu yang diputar", Toast.LENGTH_SHORT).show()
-            return
-        }
+        if (track == null) return toast("Belum ada lagu yang diputar")
         LyricsLoader.choose(track, h.lyrics)
-        Toast.makeText(this, "Lirik dipasang", Toast.LENGTH_SHORT).show()
+        // Dibuka dari beranda: beranda yang memberi tahu. Dari overlay tidak ada beranda, jadi pakai toast.
+        if (callingActivity != null) setResult(RESULT_OK) else toast("Lirik dipasang")
         finish()
     }
+
+    private companion object { const val DOT = "  ·  " }
 }

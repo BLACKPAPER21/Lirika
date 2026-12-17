@@ -26,10 +26,10 @@ enum class Backdrop(val label: String) {
 }
 
 /** Warna tulisan yang terbaca di atas [color]. */
-fun contrastOn(color: Int): Int {
-    val lum = 0.299 * (color shr 16 and 255) + 0.587 * (color shr 8 and 255) + 0.114 * (color and 255)
-    return if (lum > 125) 0xFF0B0F1A.toInt() else 0xFFFFFFFF.toInt()
-}
+fun contrastOn(color: Int): Int = if (brightness(color) > 125) 0xFF0B0F1A.toInt() else 0xFFFFFFFF.toInt()
+
+private fun brightness(color: Int) =
+    0.299 * (color shr 16 and 255) + 0.587 * (color shr 8 and 255) + 0.114 * (color and 255)
 
 enum class Align(val label: String) { LEFT("Kiri"), CENTER("Tengah"), RIGHT("Kanan") }
 
@@ -46,13 +46,19 @@ data class Settings(
     val overlayOn: Boolean = false,
     val locked: Boolean = false,
     val autostart: Boolean = true,
+    /** Ikuti juga aplikasi yang bukan pemutar musik, misalnya YouTube dan browser. */
+    val allPlayers: Boolean = false,
     val style: Style = Style.RANDOM,
     val particles: Particles = Particles.FIREFLY,
     val align: Align = Align.CENTER,
-    val textColor: Int = 0xFFF6F1E4.toInt(),
-    val accentColor: Int = 0xFFFFC53D.toInt(),
-    val bgColor: Int = 0xFF101B33.toInt(),
-    val bgOpacity: Int = 70,
+    val theme: Theme = Theme.SENJA,
+    /** Warna lirik ikut [theme]; kalau mati, yang dipakai [pickedText] dan [pickedAccent]. */
+    val followTheme: Boolean = true,
+    val pickedText: Int = Theme.SENJA.foto,
+    val pickedAccent: Int = Theme.SENJA.lirik,
+    /** [THEME_BG] = ikut tema. */
+    val pickedBg: Int = THEME_BG,
+    val bgOpacity: Int = 86,
     val opacity: Int = 100,
     val fontSp: Int = 20,
     val backdrop: Backdrop = Backdrop.PANEL,
@@ -62,6 +68,21 @@ data class Settings(
     val webToken: String = "",
     val bounds: Bounds? = null,
 ) {
+    val textColor: Int get() = if (followTheme) theme.foto else pickedText
+    val accentColor: Int get() = if (followTheme) theme.lirik else pickedAccent
+    val bgColor: Int get() = if (pickedBg == THEME_BG) theme.overlay else pickedBg
+
+    /** Memilih satu warna lirik sendiri tidak boleh mengubah warna lirik yang satunya. */
+    fun pickText(c: Int) = copy(pickedText = c, pickedAccent = accentColor, followTheme = false)
+    fun pickAccent(c: Int) = copy(pickedAccent = c, pickedText = textColor, followTheme = false)
+    /** Untuk latar yang pasti gelap: warna pilihan yang tidak bakal terbaca diganti warna tema. */
+    fun onDark() = copy(
+        followTheme = false,
+        pickedText = textColor.takeIf { brightness(it) > 75 } ?: theme.foto,
+        pickedAccent = accentColor.takeIf { brightness(it) > 75 } ?: theme.lirik,
+    )
+    fun pickBg(c: Int) = copy(pickedBg = if (c == theme.overlay) THEME_BG else c)
+
     /** Tidak ada latar sama sekali, jadi teks butuh bayangan supaya terbaca. */
     val transparent: Boolean get() = backdrop == Backdrop.CLEAR || backdrop == Backdrop.LYRICS
     val cardVisible: Boolean get() = showCard && backdrop != Backdrop.LYRICS
@@ -70,10 +91,16 @@ data class Settings(
         bgOpacity = bgOpacity.coerceIn(0, 100),
         opacity = opacity.coerceIn(20, 100),
         fontSp = fontSp.coerceIn(12, 48),
-        textColor = textColor or OPAQUE,
-        accentColor = accentColor or OPAQUE,
-        bgColor = bgColor or OPAQUE,
+        pickedText = pickedText or OPAQUE,
+        pickedAccent = pickedAccent or OPAQUE,
+        pickedBg = if (pickedBg == THEME_BG) THEME_BG else pickedBg or OPAQUE,
         webToken = webToken.ifEmpty { newToken() },
+    )
+
+    /** Dari versi 1.x: warna bawaan ikut tema, warna pilihan sendiri dipertahankan. */
+    fun fromBeforeThemes() = copy(
+        followTheme = pickedText == OLD_TEXT && pickedAccent == OLD_ACCENT,
+        pickedBg = if (pickedBg == OLD_BG) THEME_BG else pickedBg,
     )
 
     fun save(p: SharedPreferences) {
@@ -81,12 +108,15 @@ data class Settings(
             putBoolean("overlayOn", overlayOn)
             putBoolean("locked", locked)
             putBoolean("autostart", autostart)
+            putBoolean("allPlayers", allPlayers)
             putString("style", style.name)
             putString("particles", particles.name)
             putString("align", align.name)
-            putInt("textColor", textColor)
-            putInt("accentColor", accentColor)
-            putInt("bgColor", bgColor)
+            putString("theme", theme.name)
+            putBoolean("followTheme", followTheme)
+            putInt("textColor", pickedText)
+            putInt("accentColor", pickedAccent)
+            putInt("bgColor", pickedBg)
             putInt("bgOpacity", bgOpacity)
             putInt("opacity", opacity)
             putInt("fontSp", fontSp)
@@ -102,6 +132,12 @@ data class Settings(
 
     companion object {
         private const val OPAQUE = 0xFF000000.toInt()
+        const val THEME_BG = 0
+
+        /** Warna bawaan versi 1.x, sebelum ada tema. */
+        private const val OLD_TEXT = 0xFFF6F1E4.toInt()
+        private const val OLD_ACCENT = 0xFFFFC53D.toInt()
+        private const val OLD_BG = 0xFF101B33.toInt()
 
         /** Tanpa karakter yang gampang ketuker (0/o, 1/l/i), karena sering diketik manual di PC. */
         fun newToken(): String {
@@ -112,16 +148,19 @@ data class Settings(
 
         fun load(p: SharedPreferences): Settings {
             val d = Settings()
-            return Settings(
+            val s = Settings(
                 overlayOn = p.getBoolean("overlayOn", d.overlayOn),
                 locked = p.getBoolean("locked", d.locked),
                 autostart = p.getBoolean("autostart", d.autostart),
+                allPlayers = p.getBoolean("allPlayers", d.allPlayers),
                 style = enumOr(p.getString("style", null), d.style),
                 particles = enumOr(p.getString("particles", null), d.particles),
                 align = enumOr(p.getString("align", null), d.align),
-                textColor = p.getInt("textColor", d.textColor),
-                accentColor = p.getInt("accentColor", d.accentColor),
-                bgColor = p.getInt("bgColor", d.bgColor),
+                theme = enumOr(p.getString("theme", null), d.theme),
+                followTheme = p.getBoolean("followTheme", d.followTheme),
+                pickedText = p.getInt("textColor", d.pickedText),
+                pickedAccent = p.getInt("accentColor", d.pickedAccent),
+                pickedBg = p.getInt("bgColor", d.pickedBg),
                 bgOpacity = p.getInt("bgOpacity", d.bgOpacity),
                 opacity = p.getInt("opacity", d.opacity),
                 fontSp = p.getInt("fontSp", d.fontSp),
@@ -134,6 +173,7 @@ data class Settings(
                     p.getInt("x", 0), p.getInt("y", 0), p.getInt("w", 0), p.getInt("h", 0)
                 ) else null,
             ).sane()
+            return if (p.contains("accentColor") && !p.contains("theme")) s.fromBeforeThemes() else s
         }
 
         /** Versi 1.0 cuma punya saklar "Transparan penuh". */

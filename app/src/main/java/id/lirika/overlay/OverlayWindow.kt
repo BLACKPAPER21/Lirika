@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.app.Dialog
 import android.content.Context
 import android.content.Intent
-import android.graphics.Outline
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.hardware.input.InputManager
@@ -15,19 +14,26 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.view.ViewOutlineProvider
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
-import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.TextView
 import java.util.function.Consumer
 import id.lirika.Backdrop
 import id.lirika.Bounds
 import id.lirika.R
 import id.lirika.Store
+import id.lirika.Theme
 import id.lirika.ui.SearchActivity
+import id.lirika.ui.column
+import id.lirika.ui.icon
+import id.lirika.ui.onTap
+import id.lirika.ui.pad
+import id.lirika.ui.rounded
+import id.lirika.ui.shown
+import id.lirika.ui.stack
+import id.lirika.ui.text
 
 /** Jendela melayang. Tampilannya selalu turunan dari [Store]; panggil [render] tiap ada perubahan. */
 @SuppressLint("ClickableViewAccessibility")
@@ -35,10 +41,10 @@ class OverlayWindow(private val ctx: Context) {
     private val wm = ctx.getSystemService(WindowManager::class.java)
     private val dp = ctx.resources.displayMetrics.density
     private val root = FrameLayout(ctx)
-    private val card = NowPlayingCard(ctx)
-    private val grip = FrameLayout(ctx)
     private val lyrics = LyricsView(ctx)
-    private val controls = LinearLayout(ctx)
+    private val body = OverlayBody(ctx, lyrics)
+    private val bar = LinearLayout(ctx)
+    private val controls = ctx.column { visibility = View.GONE }
     private val background = GradientDrawable()
     private val hideControls = Runnable { showControls(false) }
     /**
@@ -50,6 +56,7 @@ class OverlayWindow(private val ctx: Context) {
     private val onBlurChanged = Consumer<Boolean> { if (attached) render() }
     private var attached = false
     private var dragging = false
+    private var painted: Theme? = null
     private var bounds = Bounds(0, 0, 0, 0)
 
     private val params = WindowManager.LayoutParams(
@@ -71,26 +78,14 @@ class OverlayWindow(private val ctx: Context) {
         else ctx.resources.displayMetrics.let { it.widthPixels to it.heightPixels }
 
     init {
-        root.clipToOutline = true
-        root.outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(v: View, o: Outline) = o.setRoundRect(0, 0, v.width, v.height, 18 * dp)
-        }
-        val pill = View(ctx).apply { background = round(0x99FFFFFF.toInt(), 2f) }
-        grip.addView(pill, FrameLayout.LayoutParams(px(36), px(4), Gravity.CENTER))
-        val column = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(card, MATCH_PARENT, WRAP_CONTENT)
-            addView(grip, MATCH_PARENT, px(26))
-            addView(lyrics, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-        }
-        root.addView(column, MATCH_PARENT, MATCH_PARENT)
-        buildControls()
-        root.addView(controls, FrameLayout.LayoutParams(MATCH_PARENT, px(44), Gravity.BOTTOM))
-
-        listOf(card, grip).forEach { v ->
+        root.addView(body, MATCH_PARENT, MATCH_PARENT)
+        controls.stack(bar, height = 50)
+        controls.addView(resizeHandle(), LinearLayout.LayoutParams(px(48), px(32)).apply { topMargin = px(6); gravity = Gravity.END })
+        root.addView(controls, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
+        body.handles.forEach { v ->
             v.setOnTouchListener(Drag { dx, dy, from -> applyBounds(from.copy(x = from.x + dx, y = from.y + dy)) })
         }
-        lyrics.onTap = { showControls(controls.visibility != View.VISIBLE) }
+        lyrics.onTap = { showControls(!controls.shown) }
         lyrics.onLineHeld = { line ->
             // Offset baru supaya posisi sekarang tepat jatuh di baris yang ditekan.
             Store.setOffset(line.timeMs - Store.playerPosition())
@@ -100,49 +95,51 @@ class OverlayWindow(private val ctx: Context) {
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
     }
 
-    private fun buildControls() {
-        controls.background = GradientDrawable().apply { setColor(0xF0101B33.toInt()) }
-        button(R.drawable.ic_sync, "Sinkron ulang") { lyrics.follow(); OverlayService.resync(ctx) }
+    /** Dibangun ulang tiap tema ganti. */
+    private fun buildControls(theme: Theme) {
+        val look = theme.onOverlay
+        bar.removeAllViews()
+        bar.background = ctx.rounded((theme.overlay and 0xFFFFFF) or 0xF5000000.toInt(), 17)
+        button(R.drawable.lu_refresh_cw, look.ikon, "Sinkron ulang") { lyrics.follow(); OverlayService.resync(ctx) }
         nudge("−½s", "Lirik lebih lambat setengah detik", -500)
         nudge("+½s", "Lirik lebih cepat setengah detik", 500)
-        button(R.drawable.ic_search, "Cari lirik") {
+        button(R.drawable.lu_search, theme.foto, "Cari lirik") {
             ctx.startActivity(Intent(ctx, SearchActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         }
-        button(R.drawable.ic_lock, "Kunci, sentuhan tembus ke aplikasi di bawah") { Store.set { it.copy(locked = true) } }
-        button(R.drawable.ic_close, "Tutup overlay") { Store.set { it.copy(overlayOn = false) } }
-        button(R.drawable.ic_resize, "Geser untuk ubah ukuran") {}.setOnTouchListener(
-            Drag { dx, dy, from -> resize(from, dx, dy) })
+        button(R.drawable.lu_lock, look.aksi, "Kunci, sentuhan tembus ke aplikasi di bawah") { Store.set { it.copy(locked = true) } }
+        button(R.drawable.lu_x, look.peringatan, "Tutup overlay") { Store.set { it.copy(overlayOn = false) } }
     }
 
-    private fun button(icon: Int, desc: String, onClick: () -> Unit): View {
-        val b = ImageButton(ctx).apply { setImageResource(icon) }
-        return addControl(b, desc, onClick)
+    /** Di luar panel, pojok kanan bawah. Diberi alas gelap supaya kelihatan di atas game seterang apa pun. */
+    private fun resizeHandle() = ctx.icon(R.drawable.lu_move_diagonal_2, Theme.SENJA.foto).apply {
+        contentDescription = "Geser untuk ubah ukuran"
+        background = ctx.rounded(0x99101222.toInt(), 12)
+        pad(14, 6)
+        setOnTouchListener(Drag { dx, dy, from -> resize(from, dx, dy) })
     }
 
-    private fun nudge(label: String, desc: String, ms: Long) {
-        val t = TextView(ctx).apply {
-            text = label
-            textSize = 13f
-            gravity = Gravity.CENTER
-            setTextColor(0xFFF6F1E4.toInt())
-        }
-        addControl(t, desc) { Store.setOffset(Store.state.offsetMs + ms) }
-    }
+    private fun button(icon: Int, color: Int, desc: String, onClick: () -> Unit) =
+        addControl(ctx.icon(icon, color).apply { scaleType = ImageView.ScaleType.CENTER }, desc, onClick)
 
-    private fun addControl(v: View, desc: String, onClick: () -> Unit): View {
+    private fun nudge(label: String, desc: String, ms: Long) = addControl(
+        ctx.text(label, 17f, Store.settings.theme.foto).apply { gravity = Gravity.CENTER }, desc,
+    ) { Store.setOffset(Store.state.offsetMs + ms) }
+
+    private fun addControl(v: View, desc: String, onClick: () -> Unit) {
         v.contentDescription = desc
-        v.background = null
-        v.setOnClickListener { onClick(); if (attached) showControls(controls.visibility == View.VISIBLE) }
-        controls.addView(v, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
-        return v
+        v.onTap { onClick(); if (attached) showControls(controls.shown) }
+        bar.addView(v, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
     }
 
     private fun showControls(show: Boolean) {
         val on = show && !Store.settings.locked
         root.removeCallbacks(hideControls)
-        controls.visibility = if (on) View.VISIBLE else View.GONE
-        grip.getChildAt(0).visibility = if (on) View.VISIBLE else View.INVISIBLE
+        if (controls.shown != on) {
+            controls.shown = on
+            body.render(Store.settings, busy = on)
+            applyBounds(bounds) // jendelanya memanjang selama tombol tampil
+        }
         if (on) root.postDelayed(hideControls, 5000)
     }
 
@@ -175,9 +172,11 @@ class OverlayWindow(private val ctx: Context) {
         val s = Store.settings
         window.decorView.visibility = if (Store.state.searching) View.INVISIBLE else View.VISIBLE
         paintBackdrop()
-        card.visibility = if (s.cardVisible) View.VISIBLE else View.GONE
-        grip.visibility = if (s.cardVisible || s.locked) View.GONE else View.VISIBLE
-        card.render(s)
+        if (painted != s.theme) {
+            painted = s.theme
+            buildControls(s.theme)
+        }
+        body.render(s, busy = controls.shown)
         lyrics.invalidate()
         if (s.locked) showControls(false)
 
@@ -211,12 +210,18 @@ class OverlayWindow(private val ctx: Context) {
 
     private fun applyBounds(b: Bounds) {
         val (sw, sh) = screen()
-        val fit = b.clamp(sw, sh, px(280), px(130))
+        val fit = b.clamp(sw, sh, px(280), px(150))
         bounds = fit.copy(y = fit.y.coerceAtLeast(minOf(minTop(), sh - fit.h)))
         params.x = bounds.x
         params.y = bounds.y
         params.width = bounds.w
-        params.height = bounds.h
+        // Tombol muncul di bawah panel; kalau sudah mepet tepi layar, menumpang di atas liriknya.
+        val extra = if (controls.shown) px(CONTROLS_DP).coerceAtMost((sh - navBar() - bounds.y - bounds.h).coerceAtLeast(0)) else 0
+        params.height = bounds.h + extra
+        if (body.layoutParams.height != bounds.h) {
+            body.layoutParams.height = bounds.h
+            body.requestLayout()
+        }
         window.attributes = params
     }
 
@@ -227,6 +232,10 @@ class OverlayWindow(private val ctx: Context) {
         else -> wm.maximumWindowMetrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top
     }
 
+    /** Navigation bar menelan sentuhan di bawahnya; 0 kalau sedang disembunyikan game. */
+    private fun navBar(): Int = if (Build.VERSION.SDK_INT < 30) 0
+        else wm.maximumWindowMetrics.windowInsets.getInsets(WindowInsets.Type.navigationBars()).bottom
+
     /** Pojok kiri atas diam di tempat; ukuran berhenti di tepi layar. */
     private fun resize(from: Bounds, dx: Int, dy: Int) {
         val (sw, sh) = screen()
@@ -234,8 +243,6 @@ class OverlayWindow(private val ctx: Context) {
     }
 
     private fun px(v: Int) = (v * dp).toInt()
-
-    private fun round(color: Int, r: Float) = GradientDrawable().apply { setColor(color); cornerRadius = r * dp }
 
     private inner class Drag(val move: (dx: Int, dy: Int, from: Bounds) -> Unit) : View.OnTouchListener {
         private var startX = 0f
@@ -263,6 +270,8 @@ class OverlayWindow(private val ctx: Context) {
     }
 
     companion object {
+        /** Jarak 6 + tombol 50 + pegangan ukuran 6 + 32. */
+        private const val CONTROLS_DP = 94
         private const val BASE_FLAGS = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or

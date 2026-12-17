@@ -55,6 +55,7 @@ class WebOverlay(private val ctx: Context) {
             r.method != "GET" -> Response(405)
             r.path == "/overlay.js" -> Response(200, "text/javascript; charset=utf-8", asset("overlay.js"))
             r.path == "/overlay.css" -> Response(200, "text/css; charset=utf-8", asset("overlay.css"))
+            r.path == "/source_sans_3.ttf" || r.path == "/lora_italic.ttf" -> Response(200, "font/ttf", asset("fonts" + r.path))
             r.path != "/" && r.path != "/state" -> Response(404)
             !sameToken(r.query["k"].orEmpty(), token) ->
                 Response(403, body = "Kode di alamat salah. Salin ulang alamatnya dari Lirika.".toByteArray())
@@ -85,6 +86,7 @@ class WebOverlay(private val ctx: Context) {
                     .put("align", s.align.name.lowercase())
                     .put("text", css(s.textColor))
                     .put("accent", css(s.accentColor))
+                    .put("bg", css(s.bgColor))
                     .put("font", s.fontSp)
                     .put("onAccent", css(contrastOn(s.accentColor)))
                     .put("bare", s.backdrop == Backdrop.LYRICS)

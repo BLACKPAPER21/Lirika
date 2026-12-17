@@ -13,6 +13,7 @@ class LirikaApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Store.init(this)
+        Fonts.init(this)
         LyricsLoader.init(this)
     }
 }

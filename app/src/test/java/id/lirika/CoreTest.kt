@@ -7,7 +7,7 @@ import id.lirika.lyrics.Lyrics
 import id.lirika.lyrics.LyricsRepo
 import id.lirika.overlay.Glass
 import id.lirika.overlay.Kinetic
-import id.lirika.ui.MainActivity
+import id.lirika.ui.Colors
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -67,6 +67,14 @@ class ModelTest {
     @Test fun `kunci lagu tidak peka huruf dan spasi`() {
         assertEquals(Track("Hari  Ini ", "A").key, Track("hari ini", "a").key)
         assertNotEquals(Track("a", "b").key, Track("a", "c").key)
+    }
+
+    @Test fun `file tanpa tag dirapikan, yang bertag dibiarkan`() {
+        fun tidy(title: String, artist: String) = Track(title, artist).tidy().let { it.artist to it.title }
+        assertEquals("Tulus" to "Hati-Hati di Jalan", tidy("01 - Tulus - Hati-Hati di Jalan.mp3", "<unknown>"))
+        assertEquals("" to "Monokrom", tidy("03. Monokrom.flac", ""))
+        assertEquals("" to "99", tidy("99", "Unknown Artist"))
+        assertEquals("Nena" to "01 - 99.mp3", tidy("01 - 99.mp3", "Nena"))
     }
 
     @Test fun `durasi membedakan rekaman, durasi nol berarti belum tahu`() {
@@ -131,17 +139,43 @@ class ModelTest {
     }
 
     @Test fun `setelan dirapikan ke rentang aman`() {
-        val s = Settings(opacity = 0, bgOpacity = 900, fontSp = 1, textColor = 0x00FF00).sane()
+        val s = Settings(opacity = 0, bgOpacity = 900, fontSp = 1, followTheme = false, pickedText = 0x00FF00).sane()
         assertEquals(listOf(20, 100, 12), listOf(s.opacity, s.bgOpacity, s.fontSp))
         assertEquals(0xFF00FF00.toInt(), s.textColor)
         assertEquals(8, s.webToken.length)
         assertEquals(s.webToken, s.sane().webToken)
     }
 
+    @Test fun `warna lirik ikut tema sampai pengguna memilih sendiri`() {
+        val s = Settings(theme = Theme.RIMBA)
+        assertEquals(listOf(Theme.RIMBA.foto, Theme.RIMBA.lirik, Theme.RIMBA.overlay), listOf(s.textColor, s.accentColor, s.bgColor))
+        val own = s.pickAccent(0xFF123456.toInt())
+        assertEquals(listOf(Theme.RIMBA.foto, 0xFF123456.toInt()), listOf(own.textColor, own.accentColor))
+        assertEquals(0xFF123456.toInt(), own.copy(theme = Theme.LANGIT).accentColor)
+        assertEquals(Theme.RIMBA.lirik, own.copy(followTheme = true).accentColor)
+        assertEquals(Theme.LANGIT.overlay, s.pickBg(Theme.RIMBA.overlay).copy(theme = Theme.LANGIT).bgColor)
+        assertEquals(0xFF000000.toInt(), s.pickBg(0xFF000000.toInt()).sane().bgColor)
+    }
+
+    @Test fun `warna bawaan 1_x ikut tema, warna pilihan sendiri tetap`() {
+        val old = Settings(pickedText = 0xFFF6F1E4.toInt(), pickedAccent = 0xFFFFC53D.toInt(), pickedBg = 0xFF101B33.toInt())
+        assertEquals(listOf(Theme.SENJA.lirik, Theme.SENJA.overlay), old.fromBeforeThemes().let { listOf(it.accentColor, it.bgColor) })
+        val own = old.copy(pickedAccent = 0xFF7CC8FF.toInt(), pickedBg = 0xFF222222.toInt()).fromBeforeThemes()
+        assertEquals(listOf(0xFFF6F1E4.toInt(), 0xFF7CC8FF.toInt(), 0xFF222222.toInt()), listOf(own.textColor, own.accentColor, own.bgColor))
+    }
+
+    @Test fun `warna gelap diganti di atas foto, warna terang tetap`() {
+        val navy = 0xFF101C3C.toInt()
+        val pink = 0xFFFF6FAE.toInt()
+        val s = Settings(theme = Theme.LANGIT).pickText(navy).pickAccent(pink).onDark()
+        assertEquals(Theme.LANGIT.foto to pink, s.textColor to s.accentColor)
+        assertEquals(Theme.LANGIT.lirik, Settings(theme = Theme.LANGIT).pickAccent(navy).onDark().accentColor)
+    }
+
     @Test fun `kode warna`() {
-        assertEquals(0xFFFF7A59.toInt(), MainActivity.parseHex(" #ff7a59 "))
-        assertNull(MainActivity.parseHex("#ff7a5"))
-        assertNull(MainActivity.parseHex("zzzzzz"))
+        assertEquals(0xFFFF7A59.toInt(), Colors.parseHex(" #ff7a59 "))
+        assertNull(Colors.parseHex("#ff7a5"))
+        assertNull(Colors.parseHex("zzzzzz"))
     }
 }
 
@@ -169,6 +203,13 @@ class LyricsRepoTest {
         }
         assertEquals("[00:01]dekat", repo.load(track)!!.synced)
         assertTrue(searchUrl, searchUrl.endsWith("track_name=Lagu&artist_name=A"))
+    }
+
+    @Test fun `judul ala YouTube dipecah kalau nama kanal tidak ketemu`() {
+        val urls = mutableListOf<String>()
+        val repo = LyricsRepo(tmp.root) { urls += it; if ("artist_name=Adele&" in "$it&") JSONArray().put(hit("[00:01]x")).toString() else if ("/get?" in it) null else "[]" }
+        assertEquals("[00:01]x", repo.load(Track("Adele - Hello (Official Music Video)", "Kanal", durationMs = 200_000))!!.synced)
+        assertTrue(urls.last(), urls.last().endsWith("track_name=Hello&artist_name=Adele"))
     }
 
     @Test fun `durasi meleset jatuh ke teks polos, terlalu jauh ditolak`() {

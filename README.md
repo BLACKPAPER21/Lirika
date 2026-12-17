@@ -21,3 +21,7 @@ dipasang menimpa versi lama. Jangan ikut dibagikan.
 - `overlay/`: jendela melayang, latar (panel, kaca blur, lirik doang), animasi, notifikasi, tile, nyala otomatis
 - `web/` dan `assets/`: halaman untuk OBS / TikTok LIVE Studio di port 8787
 - `fakeplayer/`: pemutar palsu untuk tes di emulator. Memakai package id Spotify, jangan dipasang di HP.
+
+## Lisensi
+
+[MIT](LICENSE). Lirik berasal dari [LRCLIB](https://lrclib.net) dan tetap milik pemegang haknya masing-masing.

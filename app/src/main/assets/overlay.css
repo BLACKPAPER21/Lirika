@@ -1,0 +1,85 @@
+:root { --text: #f6f1e4; --accent: #ffc53d; --font: 40px; --align: center; --sing: 2s; --type: 1s; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: transparent; overflow: hidden; }
+body {
+  display: flex; flex-direction: column; padding: 24px; gap: 16px; color: var(--text);
+  font: 700 var(--font)/1.25 Roboto, "Segoe UI", system-ui, sans-serif;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, .9);
+}
+#dots { position: fixed; inset: 0; width: 100%; height: 100%; }
+
+#card { position: relative; display: flex; align-items: center; gap: 20px; padding: 14px 18px 18px;
+  background: rgba(16, 27, 51, .78); border-radius: 18px; overflow: hidden; text-shadow: none; font-size: 22px; }
+#card[hidden], #brand[hidden] { display: none; }
+#who { flex: 1; min-width: 0; }
+#title, #artist { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#artist { font-size: 18px; font-weight: 400; opacity: .75; }
+#brand b { color: var(--accent); }
+#bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255, 255, 255, .15); }
+#bar i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); }
+
+#stage { position: relative; flex: 1; min-height: 0;
+  -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+  mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); }
+#lines { position: absolute; left: 0; right: 0; top: 50%; text-align: var(--align); transition: transform .5s cubic-bezier(.22, 1, .36, 1); }
+#lines div { padding: .22em .3em; opacity: .5; transition: opacity .4s, color .4s; }
+#lines.plain div { opacity: .95; }
+#lines .on { opacity: 1; color: var(--accent); }
+#lines span { display: inline-block; white-space: pre; }
+
+.FADE { animation: fade .6s both; }
+.SLIDE { animation: slide .6s cubic-bezier(.22, 1, .36, 1) both; }
+.ZOOM { animation: zoom .6s cubic-bezier(.34, 1.56, .64, 1) both; }
+.BOUNCE { animation: bounce .7s both; }
+#lines .KARAOKE, #lines .TYPE { color: transparent; text-shadow: none; -webkit-background-clip: text; background-clip: text; }
+#lines .KARAOKE i, #lines .TYPE i { font-style: normal; background: linear-gradient(90deg, var(--accent) 50%, var(--rest) 50%) 100% 0 / 200% 100%;
+  -webkit-background-clip: text; background-clip: text; animation: sweep var(--sing) linear both;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .9)); }
+#lines .KARAOKE { --rest: var(--text); }
+#lines .TYPE { --rest: rgba(255, 255, 255, .2); }
+#lines .TYPE i { animation-duration: var(--type); }
+.WAVE span { animation: wave 1.1s ease-in-out infinite; animation-delay: calc(var(--i) * -70ms); }
+#lines .GLOW { color: #fff; animation: glow 1.6s ease-in-out infinite; }
+
+@keyframes fade { from { opacity: 0; } }
+@keyframes slide { from { opacity: 0; transform: translateX(30%); } }
+@keyframes zoom { from { opacity: 0; transform: scale(.6); } }
+@keyframes bounce { 0% { transform: translateY(-.7em); opacity: 0; } 20% { opacity: 1; } 40% { transform: none; } 60% { transform: translateY(-.3em); } 80% { transform: none; } 90% { transform: translateY(-.08em); } }
+@keyframes sweep { to { background-position: 0 0; } }
+@keyframes wave { 50% { transform: translateY(-.14em); } }
+@keyframes glow { 0%, 100% { text-shadow: 0 0 .3em var(--accent), 0 0 .6em var(--accent); } 50% { text-shadow: 0 0 .15em var(--accent), 0 0 .3em var(--accent); } }
+
+/* Gebrak: papan tajam + teks tebal miring yang menghantam */
+#lines .HIT { color: var(--on-accent); text-shadow: none; filter: drop-shadow(7px 7px 0 var(--on-accent)); animation: board .17s ease-out both; }
+#lines .HIT i { display: inline-block; padding: .1em .6em; font-weight: 900; font-style: normal; background: var(--accent);
+  clip-path: polygon(2% 6%, 100% 0, 97% 92%, 0 100%); animation: hit .42s both; }
+.bare #lines .HIT { color: var(--accent); filter: none; text-shadow: 6px 6px 0 var(--on-accent); }
+.bare #lines .HIT i { background: none; clip-path: none; }
+.FLIP { animation: flip .6s cubic-bezier(.34, 1.56, .64, 1) both; }
+.GLITCH { animation: glitch .8s steps(1) both; }
+.DOMINO span { animation: drop .42s cubic-bezier(.34, 1.56, .64, 1) both; animation-delay: calc(var(--i) * var(--gap)); }
+#lines .SPLIT { position: relative; color: transparent; transition: none; text-shadow: none; }
+#lines .SPLIT::before, #lines .SPLIT::after { content: attr(data-t); position: absolute; inset: 0; padding: inherit; color: var(--accent); text-shadow: 0 2px 6px rgba(0, 0, 0, .9); }
+.SPLIT::before { clip-path: inset(0 -100% 50% -100%); animation: from-left .45s cubic-bezier(.22, 1, .36, 1) both; }
+.SPLIT::after { clip-path: inset(50% -100% 0 -100%); animation: from-right .45s cubic-bezier(.22, 1, .36, 1) both; }
+
+@keyframes board { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% -5% -20% -5%); } }
+@keyframes hit {
+  0% { transform: rotate(calc(var(--side) * -2.5deg)) skewX(-11deg) scale(2.1); opacity: 0; }
+  40% { transform: rotate(calc(var(--side) * -2.5deg)) skewX(-11deg) scale(.94); opacity: 1; }
+  55% { transform: translate(8px, -4px) rotate(calc(var(--side) * -2.5deg)) skewX(-11deg); }
+  75% { transform: translate(-5px, 3px) rotate(calc(var(--side) * -2.5deg)) skewX(-11deg); }
+  100% { transform: rotate(calc(var(--side) * -2.5deg)) skewX(-11deg); }
+}
+@keyframes flip { from { transform: perspective(700px) rotateX(-90deg); opacity: 0; } to { transform: perspective(700px); } }
+@keyframes glitch {
+  0% { transform: translateX(-16px); text-shadow: 14px 0 #24e5ff, -12px 3px #ff2e88; clip-path: inset(0 0 55% 0); }
+  15% { transform: translateX(12px); text-shadow: -12px 0 #24e5ff, 10px -3px #ff2e88; clip-path: inset(30% 0 0 0); }
+  30% { transform: translateX(-8px); text-shadow: 9px 2px #24e5ff, -9px 0 #ff2e88; clip-path: none; }
+  50% { transform: translateX(5px); text-shadow: -6px 0 #24e5ff, 6px 0 #ff2e88; }
+  70% { transform: translateX(-2px); text-shadow: 3px 0 #24e5ff, -3px 0 #ff2e88; }
+  90%, 100% { transform: none; }
+}
+@keyframes drop { from { transform: translateY(-1.1em); opacity: 0; } }
+@keyframes from-left { from { transform: translateX(-45%); opacity: 0; } }
+@keyframes from-right { from { transform: translateX(45%); opacity: 0; } }

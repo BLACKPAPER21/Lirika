@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ink">#101B33</color>
+    <color name="panel">#1A2847</color>
+    <color name="cream">#F6F1E4</color>
+    <color name="marigold">#FFC53D</color>
+
+    <style name="Lirika" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ink</item>
+        <item name="android:statusBarColor">@color/ink</item>
+        <item name="android:navigationBarColor">@color/ink</item>
+        <item name="android:colorAccent">@color/marigold</item>
+        <item name="android:textColorPrimary">@color/cream</item>
+    </style>
+
+    <!-- windowIsTranslucent wajib supaya blur latar jendela bisa jalan. -->
+    <style name="OverlayWindow" parent="android:Theme.Material.Dialog">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowElevation">0dp</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:colorControlHighlight">#33FFFFFF</item>
+    </style>
+</resources>

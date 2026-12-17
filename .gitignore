@@ -1,0 +1,20 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+keystore.properties
+*.jks
+
+# Rahasia tanda tangan dan kredensial: jangan pernah ikut
+*.keystore
+*.p12
+*.pem
+*.key
+.env*
+google-services.json
+
+# Hasil build dan file editor
+*.apk
+*.aab
+.idea/
+*.iml

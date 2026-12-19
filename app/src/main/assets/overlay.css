@@ -1,6 +1,6 @@
 @font-face { font-family: "Source Sans 3"; src: url(/source_sans_3.ttf); font-weight: 200 900; }
 @font-face { font-family: Lora; src: url(/lora_italic.ttf); font-weight: 400 700; font-style: italic; }
-:root { --text: #fff7e9; --accent: #ffc55f; --card: #101222db; --font: 40px; --align: center; --sing: 2s; --type: 1s; }
+:root { --text: #fff7e9; --line: #fff7e9; --ghost: #fff7e933; --accent: #ffc55f; --card: #101222db; --font: 40px; --align: center; --sing: 2s; --type: 1s; }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; background: transparent; overflow: hidden; }
 body {
@@ -23,7 +23,7 @@ body {
 #stage { position: relative; flex: 1; min-height: 0;
   -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
   mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); }
-#lines { position: absolute; left: 0; right: 0; top: 50%; text-align: var(--align); transition: transform .5s cubic-bezier(.22, 1, .36, 1); }
+#lines { color: var(--line); position: absolute; left: 0; right: 0; top: 50%; text-align: var(--align); transition: transform .5s cubic-bezier(.22, 1, .36, 1); }
 /* Baris yang tidak aktif lebih kecil, sama seperti overlay di HP */
 #lines div { padding: .08em .3em; opacity: .55; transform: scale(.72); transform-origin: var(--align); transition: opacity .4s, color .4s, transform .25s; }
 #lines.plain div { opacity: .95; transform: none; }
@@ -38,8 +38,8 @@ body {
 #lines .KARAOKE i, #lines .TYPE i { font-style: normal; background: linear-gradient(90deg, var(--accent) 50%, var(--rest) 50%) 100% 0 / 200% 100%;
   -webkit-background-clip: text; background-clip: text; animation: sweep var(--sing) linear both;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .9)); }
-#lines .KARAOKE { --rest: var(--text); }
-#lines .TYPE { --rest: rgba(255, 255, 255, .2); }
+#lines .KARAOKE { --rest: var(--line); }
+#lines .TYPE { --rest: var(--ghost); }
 #lines .TYPE i { animation-duration: var(--type); }
 .WAVE span { animation: wave 1.1s ease-in-out infinite; animation-delay: calc(var(--i) * -70ms); }
 #lines .GLOW { color: #fff; animation: glow 1.6s ease-in-out infinite; }

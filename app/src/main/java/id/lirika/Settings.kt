@@ -52,9 +52,12 @@ data class Settings(
     val particles: Particles = Particles.FIREFLY,
     val align: Align = Align.CENTER,
     val theme: Theme = Theme.SENJA,
-    /** Warna lirik ikut [theme]; kalau mati, yang dipakai [pickedText] dan [pickedAccent]. */
+    /** Warna lirik ikut [theme]; kalau mati, yang dipakai [pickedText], [pickedRest], dan [pickedAccent]. */
     val followTheme: Boolean = true,
+    /** Tulisan di kartu lagu. */
     val pickedText: Int = Theme.SENJA.foto,
+    /** Baris lirik yang tidak aktif. */
+    val pickedRest: Int = Theme.SENJA.foto,
     val pickedAccent: Int = Theme.SENJA.lirik,
     /** [THEME_BG] = ikut tema. */
     val pickedBg: Int = THEME_BG,
@@ -69,16 +72,21 @@ data class Settings(
     val bounds: Bounds? = null,
 ) {
     val textColor: Int get() = if (followTheme) theme.foto else pickedText
+    val restColor: Int get() = if (followTheme) theme.foto else pickedRest
     val accentColor: Int get() = if (followTheme) theme.lirik else pickedAccent
     val bgColor: Int get() = if (pickedBg == THEME_BG) theme.overlay else pickedBg
 
-    /** Memilih satu warna lirik sendiri tidak boleh mengubah warna lirik yang satunya. */
-    fun pickText(c: Int) = copy(pickedText = c, pickedAccent = accentColor, followTheme = false)
-    fun pickAccent(c: Int) = copy(pickedAccent = c, pickedText = textColor, followTheme = false)
+    /** Memilih satu warna lirik sendiri tidak boleh mengubah warna lirik yang lain. */
+    fun pickText(c: Int) = ownColors().copy(pickedText = c)
+    fun pickRest(c: Int) = ownColors().copy(pickedRest = c)
+    fun pickAccent(c: Int) = ownColors().copy(pickedAccent = c)
+    private fun ownColors() =
+        copy(pickedText = textColor, pickedRest = restColor, pickedAccent = accentColor, followTheme = false)
     /** Untuk latar yang pasti gelap: warna pilihan yang tidak bakal terbaca diganti warna tema. */
     fun onDark() = copy(
         followTheme = false,
         pickedText = textColor.takeIf { brightness(it) > 75 } ?: theme.foto,
+        pickedRest = restColor.takeIf { brightness(it) > 75 } ?: theme.foto,
         pickedAccent = accentColor.takeIf { brightness(it) > 75 } ?: theme.lirik,
     )
     fun pickBg(c: Int) = copy(pickedBg = if (c == theme.overlay) THEME_BG else c)
@@ -92,6 +100,7 @@ data class Settings(
         opacity = opacity.coerceIn(20, 100),
         fontSp = fontSp.coerceIn(12, 48),
         pickedText = pickedText or OPAQUE,
+        pickedRest = pickedRest or OPAQUE,
         pickedAccent = pickedAccent or OPAQUE,
         pickedBg = if (pickedBg == THEME_BG) THEME_BG else pickedBg or OPAQUE,
         webToken = webToken.ifEmpty { newToken() },
@@ -115,6 +124,7 @@ data class Settings(
             putString("theme", theme.name)
             putBoolean("followTheme", followTheme)
             putInt("textColor", pickedText)
+            putInt("restColor", pickedRest)
             putInt("accentColor", pickedAccent)
             putInt("bgColor", pickedBg)
             putInt("bgOpacity", bgOpacity)
@@ -159,6 +169,8 @@ data class Settings(
                 theme = enumOr(p.getString("theme", null), d.theme),
                 followTheme = p.getBoolean("followTheme", d.followTheme),
                 pickedText = p.getInt("textColor", d.pickedText),
+                // Sampai versi 1.3 satu warna dipakai untuk kartu dan baris tidak aktif.
+                pickedRest = p.getInt("restColor", p.getInt("textColor", d.pickedRest)),
                 pickedAccent = p.getInt("accentColor", d.pickedAccent),
                 pickedBg = p.getInt("bgColor", d.pickedBg),
                 bgOpacity = p.getInt("bgOpacity", d.bgOpacity),

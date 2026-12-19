@@ -8,6 +8,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
 import id.lirika.Fonts
 import id.lirika.R
+import id.lirika.Status
 import id.lirika.Store
 import id.lirika.overlay.OverlayService
 
@@ -101,7 +102,9 @@ class MainActivity : Screen() {
         stack(hint(R.drawable.lu_timer, note), 20)
         bind {
             val offset = Store.state.offsetMs
-            note.text = if (offset == 0L) "Lirik meleset? Tekan lama baris yang sedang dinyanyikan di overlay."
+            note.text = if (Store.state.estimated)
+                "Lagu ini belum punya lirik sinkron, jadi waktunya perkiraan. Supaya pas dengan lagunya, buka Sinkronkan lirik."
+            else if (offset == 0L) "Lirik meleset? Tekan lama baris yang sedang dinyanyikan di overlay."
             else "Lagu ini digeser ${"%+.1f".format(offset / 1000f)} detik. Tekan lama satu baris lirik untuk menyamakan."
         }
     }
@@ -169,10 +172,20 @@ class MainActivity : Screen() {
     private fun links() = panel {
         val look = note("")
         val cast = note("")
+        val timing = note("")
+        val sync = column {
+            stack(navRow(R.drawable.lu_timer, "Sinkronkan lirik", timing) { go(SyncActivity::class.java) })
+            divider()
+        }
+        stack(sync)
         stack(navRow(R.drawable.lu_sliders_horizontal, "Tampilan", look) { go(LookActivity::class.java) })
         divider()
         stack(navRow(R.drawable.lu_monitor_up, "Siaran PC", cast) { go(CastActivity::class.java) })
         bind { s ->
+            val st = Store.state
+            sync.shown = st.track != null && st.lines.isNotEmpty()
+            timing.text = if (st.estimated) "Perkiraan" else if (st.status == Status.SYNCED) "Sinkron" else "Belum"
+            timing.setTextColor(if (st.status == Status.SYNCED && !st.estimated) skin.aktif else skin.peringatan)
             look.text = s.backdrop.label
             cast.text = if (s.webOn) "Aktif" else "Mati"
             cast.setTextColor(if (s.webOn) skin.aktif else skin.redup)

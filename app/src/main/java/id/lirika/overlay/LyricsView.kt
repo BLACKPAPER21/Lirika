@@ -76,6 +76,8 @@ class LyricsView(
     private var manualUntil = 0L
     private var lastDraw = 0L
     private var particleSec = 0f
+    private var shownStyle: Style? = null
+    private var pickedAt = 0L
     private val redraw = Runnable { invalidate() }
 
     override fun onDraw(c: Canvas) {
@@ -102,13 +104,17 @@ class LyricsView(
 
         val style = if (calm) Style.FADE else s.style.forLine(max(active, 0), f.seed)
         val sinceMs = if (active >= 0) f.posMs - f.lines[active].timeMs else 0
+        // Animasi baru diputar dari awal, supaya langsung kelihatan tanpa menunggu baris berikutnya.
+        if (shownStyle != null && shownStyle != s.style) pickedAt = now
+        shownStyle = s.style
+        val shownMs = replayed(sinceMs, now - pickedAt, style)
         c.save()
         c.translate(PAD * dp, height / 2f - scroll)
         for (i in layouts.indices) if (i != active) drawLine(c, i, active, sinceMs, f, s, style)
-        if (active >= 0) drawLine(c, active, active, sinceMs, f, s, style) // terakhir, supaya efeknya di atas baris lain
+        if (active >= 0) drawLine(c, active, active, shownMs, f, s, style) // terakhir, supaya efeknya di atas baris lain
         c.restore()
 
-        scheduleNext(f, active, sinceMs, style, particles, moving = !manual && scroll != goal, manual = manual, now = now)
+        scheduleNext(f, active, shownMs, style, particles, replaying = shownMs < sinceMs, moving = !manual && scroll != goal, manual = manual, now = now)
     }
 
     private fun layoutLines(f: Frame, s: Settings) {
@@ -158,7 +164,7 @@ class LyricsView(
             val dim = if (f.status == Status.SYNCED) 0.55f + 0.45f * leaving else 0.95f
             if (f.status == Status.SYNCED) shrink(c, layout, leaving)
             shadow(s, dim * edge)
-            paint(mix(s.textColor, s.accentColor, leaving), dim * edge)
+            paint(mix(s.restColor, s.accentColor, leaving), dim * edge)
             layout.draw(c)
         }
         c.restore()
@@ -184,12 +190,12 @@ class LyricsView(
                 full(c, l, s.accentColor, min(1f, t * 4))
             }
             Style.KARAOKE -> {
-                full(c, l, s.textColor, 1f)
+                full(c, l, s.restColor, 1f)
                 paint(s.accentColor, 1f)
                 reveal(c, l, sinceMs / singMs(i, f.lines).toFloat())
             }
             Style.TYPE -> {
-                full(c, l, s.textColor, 0.2f)
+                full(c, l, s.restColor, 0.2f)
                 paint(s.accentColor, 1f)
                 reveal(c, l, sinceMs / typeMs(l).toFloat())
             }
@@ -268,7 +274,8 @@ class LyricsView(
     }
 
     private fun scheduleNext(
-        f: Frame, active: Int, sinceMs: Long, style: Style, particles: Particles, moving: Boolean, manual: Boolean, now: Long,
+        f: Frame, active: Int, sinceMs: Long, style: Style, particles: Particles,
+        replaying: Boolean, moving: Boolean, manual: Boolean, now: Long,
     ) {
         removeCallbacks(redraw)
         val animating = active >= 0 && when (style) {
@@ -279,14 +286,14 @@ class LyricsView(
             Style.DOMINO -> sinceMs <= Kinetic.DOMINO_MS
             else -> sinceMs <= ENTER_MS
         }
-        if (moving || (f.playing && animating)) return postInvalidateOnAnimation()
+        if (moving || ((f.playing || replaying) && animating)) return postInvalidateOnAnimation()
         // Partikel saja cukup 30 fps, sisanya buat game di bawahnya.
         if (f.playing && particles != Particles.NONE) { postDelayed(redraw, 33); return }
         // Tidak ada yang bergerak: tidur sampai baris berikutnya, hemat baterai.
         val wake = when {
             !f.playing -> Long.MAX_VALUE
             f.status == Status.PLAIN -> 50L
-            f.status == Status.SYNCED -> f.lines.getOrNull(active + 1)?.let { it.timeMs - f.posMs } ?: Long.MAX_VALUE
+            f.status == Status.SYNCED -> wakeIn(f.lines.getOrNull(active + 1)?.timeMs ?: f.durationMs, f.posMs)
             else -> Long.MAX_VALUE
         }
         val delay = if (manual) min(wake, manualUntil - now) else wake
@@ -345,6 +352,16 @@ class LyricsView(
         private const val GROW_MS = 250f
         private const val REST_SCALE = 0.72f
         private const val MANUAL_MS = 4000L
+
+        /**
+         * Umur animasi baris aktif setelah gayanya diganti [pickedAgo] ms lalu. Karaoke menyusul
+         * empat kali lebih cepat, karena sapuannya harus kembali pas dengan lagu.
+         */
+        fun replayed(sinceMs: Long, pickedAgo: Long, style: Style): Long =
+            min(sinceMs, if (style == Style.KARAOKE) pickedAgo * 4 else pickedAgo)
+
+        /** Baris berikutnya, atau akhir lagu: pratinjau contoh berulang dari awal di situ. */
+        fun wakeIn(nextMs: Long, posMs: Long): Long = if (nextMs > posMs) nextMs - posMs else Long.MAX_VALUE
 
         fun mix(a: Int, b: Int, t: Float): Int {
             fun ch(x: Int, y: Int) = (x + (y - x) * t).toInt()

@@ -25,7 +25,7 @@ object LyricsLoader {
         }
         Store.update {
             it.copy(
-                track = track, status = Status.LOADING, lines = emptyList(),
+                track = track, status = Status.LOADING, lines = emptyList(), estimated = false,
                 lyricsRev = it.lyricsRev + 1, offsetMs = Store.offsetFor(track),
             )
         }
@@ -72,16 +72,18 @@ object LyricsLoader {
 
     private fun publish(track: Track, l: Lyrics?) {
         val synced = Lrc.parse(l?.synced.orEmpty())
-        val lines = synced.ifEmpty { Lrc.plain(l?.plain.orEmpty()) }
+        val plain = if (synced.isEmpty()) Lrc.plain(l?.plain.orEmpty()) else emptyList()
+        val guessed = Lrc.estimate(plain, track.durationMs)
+        val lines = synced.ifEmpty { guessed.ifEmpty { plain } }
         val status = when {
-            synced.isNotEmpty() -> Status.SYNCED
+            synced.isNotEmpty() || guessed.isNotEmpty() -> Status.SYNCED
             lines.isNotEmpty() -> Status.PLAIN
             l?.instrumental == true -> Status.INSTRUMENTAL
             else -> Status.NOT_FOUND
         }
         Store.update {
             if (!isCurrent(track)) it
-            else it.copy(status = status, lines = lines, lyricsRev = it.lyricsRev + 1)
+            else it.copy(status = status, lines = lines, estimated = guessed.isNotEmpty(), lyricsRev = it.lyricsRev + 1)
         }
     }
 }

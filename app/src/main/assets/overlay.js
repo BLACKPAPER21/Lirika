@@ -33,6 +33,8 @@ function apply(next, sent, got) {
   if (jumped) { basePos = pos; baseAt = got; }
   const c = st.cfg, root = document.documentElement.style;
   root.setProperty('--text', c.text);
+  root.setProperty('--line', c.rest);
+  root.setProperty('--ghost', c.rest + '33'); // 20%
   root.setProperty('--accent', c.accent);
   root.setProperty('--on-accent', c.onAccent);
   root.setProperty('--card', c.bg + 'db'); // 86%, tanpa color-mix() supaya jalan di OBS lama

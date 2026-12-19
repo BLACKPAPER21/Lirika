@@ -20,7 +20,7 @@
 
 ## Lirik yang ikut bergerak
 
-Pilih salah satu dari **13 animasi** atau aktifkan mode **Acak**. Sesuaikan ukuran teks, warna baris aktif, dan latar panel. Ada empat tema bawaan — Senja, Rimba, Delima, dan Langit.
+Pilih salah satu dari **13 animasi** atau aktifkan mode **Acak**. Sesuaikan ukuran teks, warna baris aktif dan tidak aktif, dan latar panel. Ada empat tema bawaan — Senja, Rimba, Delima, dan Langit.
 
 <p align="center">
   <a href="https://github.com/BLACKPAPER21/Lirika/raw/refs/heads/main/docs/preview/demo.mp4">

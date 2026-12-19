@@ -23,7 +23,7 @@ class ColorActivity : Screen() {
         out.putInt(PICKED, picked)
     }
 
-    override fun build(): View = page(header(slot.title), gamePreview { slot.pick(it, picked) }) {
+    override fun build(): View = page(header(slot.title), overlayPreview { slot.pick(it, picked) }) {
         val name = text("", 15f, skin.aksi)
         stack(row { fill(heading("Pilihan warna", 20f)); side(name) }, 30)
         bind { name.text = Colors.name(picked) }

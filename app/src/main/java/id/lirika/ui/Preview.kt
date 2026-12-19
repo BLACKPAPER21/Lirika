@@ -19,6 +19,7 @@ import id.lirika.R
 import id.lirika.Settings
 import id.lirika.Status
 import id.lirika.Store
+import id.lirika.lyrics.Lrc
 import id.lirika.lyrics.LrcLine
 import id.lirika.overlay.Frame
 import id.lirika.overlay.Glass
@@ -30,9 +31,10 @@ private const val DEMO_MS = 20_000L
 private val DEMO = listOf("Jauh di balik bukit", "Kita mengejar senja", "Sebelum malam tiba", "Langit pelan berganti", "Lalu kita pun pulang")
     .mapIndexed { i, t -> LrcLine(i * 4000L, t) }
 
-/** Lirik lagu yang sedang diputar, atau contoh kalau belum ada. */
+/** Lirik lagu sekarang; contoh kalau belum ada atau masih intro, supaya efeknya selalu kelihatan. */
 fun previewFrame(): Frame {
-    if (Store.state.status == Status.SYNCED) return storeFrame()
+    val song = storeFrame()
+    if (song.status == Status.SYNCED && Lrc.activeIndex(song.lines, song.posMs) >= 0) return song
     val pos = SystemClock.elapsedRealtime() % DEMO_MS
     return Frame(DEMO, Status.SYNCED, "", pos, DEMO_MS, playing = true, seed = 0)
 }
@@ -42,27 +44,11 @@ fun clock(ms: Long): String = (ms / 1000).let { "%d:%02d".format(it / 60, it % 6
 /** Di atas foto yang sudah digelapkan: tanpa kotak dan tanpa bayangan. */
 fun onPhoto(s: Settings) = s.onDark().copy(backdrop = Backdrop.PANEL, fontSp = 26, align = Align.LEFT)
 
-/** Overlay seperti apa adanya, di atas gambar game. [tweak] untuk mencoba warna sebelum dipakai. */
-fun Screen.gamePreview(tweak: (Settings) -> Settings = { it }): View {
-    val lyrics = LyricsView(this, ::previewFrame, interactive = false, tweak = tweak)
-    val glass = GradientDrawable()
-    val body = OverlayBody(this, lyrics).apply { background = glass }
-    val box = photo(picture(R.drawable.bg_game), 0) {
-        place(body) { marginStart = px(24); marginEnd = px(24) }
-    }
-    bind { now ->
-        val s = tweak(now)
-        // Tanpa kartu, panelnya tidak perlu setinggi kotak pratinjau.
-        (body.layoutParams as FrameLayout.LayoutParams).apply {
-            topMargin = px(if (s.cardVisible) 7 else 38)
-            bottomMargin = px(if (s.cardVisible) 8 else 38)
-        }
-        Glass.paint(glass, s, Glass.canBlur(this), resources.displayMetrics.density)
-        body.alpha = s.opacity / 100f
-        body.render(s.copy(locked = false), busy = true)
-        lyrics.invalidate()
-    }
-    return row { pad(20, 0); fill(box, height = 220) }
+/** Pratinjau beranda, tapi liriknya seperti overlay apa adanya. [tweak] untuk mencoba warna sebelum dipakai. */
+fun Screen.overlayPreview(tweak: (Settings) -> Settings = { it }): View {
+    val preview = SongPreview(this, tweak)
+    bind { preview.render(it) }
+    return row { pad(20, 0); fill(preview.view, height = 312) }
 }
 
 /** Keterangan "Spotify" dengan ikon gelombang di pojok foto. */
@@ -80,22 +66,29 @@ fun Context.sunset(scrim: Int, lyrics: LyricsView, build: FrameLayout.() -> Unit
         build()
     }
 
-/** Pratinjau besar di beranda: sampul album, lirik, dan posisi lagu. */
-class SongPreview(screen: Screen) {
+/**
+ * Sampul album, lirik, dan posisi lagu. Dengan [overlay] (layar setelan), liriknya digambar seperti
+ * overlay: ukuran, perataan, latar, dan kartunya ikut setelan, dan ada contoh kalau belum ada lagu.
+ */
+class SongPreview(private val screen: Screen, private val overlay: ((Settings) -> Settings)? = null) {
     private val skin = screen.skin
     private val image = screen.picture(R.drawable.bg_senja)
     private val scrim = View(screen)
     private val source = screen.text("", 14f, skin.foto)
     private val wave = screen.icon(R.drawable.lu_audio_lines)
     private val chip = screen.sourceChip(source, wave)
-    private val lyrics = LyricsView(screen, ::storeFrame, interactive = false, tweak = ::onPhoto)
+    private val lyrics = LyricsView(screen, if (overlay != null) ::previewFrame else ::storeFrame,
+        interactive = false, tweak = overlay ?: { onPhoto(it).copy(align = it.align) })
+    private val glass = GradientDrawable()
+    private val body = if (overlay != null) OverlayBody(screen, lyrics).apply { background = glass } else null
     private val progress = SongProgress(screen)
     private var shownArt: Bitmap? = null
 
     private val song = FrameLayout(screen).apply {
         place(chip, WRAP_CONTENT, 34) { marginStart = context.px(16); topMargin = context.px(16) }
         // 14dp tepi LyricsView + 6 = 20, sejajar dengan bilah posisi.
-        place(lyrics, height = 180) { marginStart = context.px(6); marginEnd = context.px(6); topMargin = context.px(60) }
+        if (body != null) place(body, height = 190) { marginStart = context.px(20); marginEnd = context.px(20); topMargin = context.px(57) }
+        else place(lyrics, height = 180) { marginStart = context.px(6); marginEnd = context.px(6); topMargin = context.px(60) }
         place(progress, height = 48, gravity = Gravity.BOTTOM) {
             marginStart = context.px(20); marginEnd = context.px(20); bottomMargin = context.px(14)
         }
@@ -117,21 +110,27 @@ class SongPreview(screen: Screen) {
     fun render(s: Settings) {
         val st = Store.state
         val has = st.track != null
-        song.shown = has
-        empty.shown = !has
+        song.shown = has || body != null
+        empty.shown = !song.shown
         if (st.art !== shownArt) {
             shownArt = st.art
             if (st.art != null) image.setImageBitmap(st.art) else image.setImageResource(R.drawable.bg_senja)
         }
         // Sampul album bisa terang, jadi peredupnya lebih pekat daripada untuk gambar bawaan.
-        scrim.setBackgroundColor(if (st.art != null) 0xB0070C19.toInt() else if (has) 0x6B070C19 else 0x96101222.toInt())
+        scrim.setBackgroundColor(if (st.art != null) 0xB0070C19.toInt() else if (song.shown) 0x6B070C19 else 0x96101222.toInt())
         chip.shown = st.source.isNotEmpty()
         source.text = st.source
-        val accent = s.onDark().accentColor
+        val look = overlay?.invoke(s) ?: s
+        val accent = look.onDark().accentColor
         wave.tint(accent)
         progress.accent = accent
         progress.shown = (st.track?.durationMs ?: 0) > 0
         progress.invalidate()
+        if (body != null) {
+            Glass.paint(glass, look, Glass.canBlur(screen), screen.resources.displayMetrics.density)
+            body.alpha = look.opacity / 100f
+            body.render(look.copy(locked = false), busy = true)
+        }
         lyrics.invalidate()
     }
 }

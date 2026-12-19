@@ -61,6 +61,8 @@ data class AppState(
     val source: String = "",
     val status: Status = Status.IDLE,
     val lines: List<LrcLine> = emptyList(),
+    /** Liriknya aslinya tanpa waktu; waktu di [lines] cuma perkiraan. */
+    val estimated: Boolean = false,
     /** Naik setiap lirik berganti, supaya halaman OBS tahu kapan harus ambil ulang. */
     val lyricsRev: Int = 0,
     val offsetMs: Long = 0,

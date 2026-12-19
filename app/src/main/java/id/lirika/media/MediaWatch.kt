@@ -51,6 +51,9 @@ object MediaWatch {
         main.removeCallbacks(publishTrack)
     }
 
+    /** Putar lagu yang sedang diikuti dari [ms]. */
+    fun playFrom(ms: Long) { current()?.transportControls?.run { seekTo(ms); play() } }
+
     private fun manager(ctx: Context) = ctx.applicationContext.getSystemService(MediaSessionManager::class.java)
 
     private fun watch(all: List<MediaController>) {

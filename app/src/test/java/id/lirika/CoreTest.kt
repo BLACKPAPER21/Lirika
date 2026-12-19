@@ -7,6 +7,7 @@ import id.lirika.lyrics.Lyrics
 import id.lirika.lyrics.LyricsRepo
 import id.lirika.overlay.Glass
 import id.lirika.overlay.Kinetic
+import id.lirika.overlay.LyricsView
 import id.lirika.ui.Colors
 import org.json.JSONArray
 import org.json.JSONObject
@@ -22,6 +23,20 @@ import org.junit.rules.TemporaryFolder
 import java.io.IOException
 
 class LrcTest {
+    @Test fun `hasil sinkron manual terbaca kembali persis`() {
+        val l = listOf(LrcLine(0, "awal"), LrcLine(61_007, "[Reff] dua"), LrcLine(754_321, "akhir"))
+        assertEquals(l, Lrc.parse(Lrc.format(l)))
+    }
+
+    @Test fun `lirik polos diberi waktu perkiraan`() {
+        val l = Lrc.estimate(Lrc.plain("pendek\n\nbaris yang jauh lebih panjang\nakhir"), 100_000)
+        assertEquals(listOf("pendek", "baris yang jauh lebih panjang", "akhir"), l.map { it.text })
+        assertEquals(8_000, l.first().timeMs)
+        assertTrue(l.zipWithNext().all { (a, b) -> a.timeMs < b.timeMs } && l.last().timeMs < 94_000)
+        assertTrue(Lrc.estimate(Lrc.plain("x"), 0).isEmpty()) // durasi belum diketahui: tetap polos
+        assertTrue(Lrc.estimate(emptyList(), 100_000).isEmpty())
+    }
+
     @Test fun `stempel ganda, panjang pecahan, dan urutan`() {
         val l = Lrc.parse("[ti:Judul]\n[00:10.5][00:02.25]Ref\n[00:05.123]  Dua  kata \n[01:00]Akhir")
         assertEquals(listOf(
@@ -155,6 +170,28 @@ class ModelTest {
         assertEquals(Theme.RIMBA.lirik, own.copy(followTheme = true).accentColor)
         assertEquals(Theme.LANGIT.overlay, s.pickBg(Theme.RIMBA.overlay).copy(theme = Theme.LANGIT).bgColor)
         assertEquals(0xFF000000.toInt(), s.pickBg(0xFF000000.toInt()).sane().bgColor)
+    }
+
+    @Test fun `warna baris tidak aktif berdiri sendiri`() {
+        val pink = 0xFFFF8FB8.toInt()
+        val s = Settings(theme = Theme.RIMBA).pickRest(pink)
+        assertEquals(listOf(Theme.RIMBA.foto, pink, Theme.RIMBA.lirik), listOf(s.textColor, s.restColor, s.accentColor))
+        assertEquals(pink, s.pickText(0xFF123456.toInt()).pickAccent(0xFF123456.toInt()).restColor)
+        // Warna lama tidak muncul lagi setelah sempat ikut tema.
+        assertEquals(Theme.RIMBA.foto, s.copy(followTheme = true).pickAccent(pink).restColor)
+    }
+
+    @Test fun `efek yang baru dipilih diputar dari awal`() {
+        assertEquals(0, LyricsView.replayed(3_000, 0, Style.ZOOM))
+        assertEquals(400, LyricsView.replayed(3_000, 400, Style.ZOOM))
+        assertEquals(100, LyricsView.replayed(100, 9_000, Style.ZOOM)) // baris berikutnya kembali normal
+        assertEquals(3_000, LyricsView.replayed(3_000, 1_000, Style.KARAOKE)) // sudah menyusul lagunya
+    }
+
+    @Test fun `pratinjau bangun di akhir lagu, tidak berputar setelahnya`() {
+        assertEquals(4_000, LyricsView.wakeIn(20_000, 16_000))
+        assertEquals(Long.MAX_VALUE, LyricsView.wakeIn(20_000, 20_000))
+        assertEquals(Long.MAX_VALUE, LyricsView.wakeIn(0, 5_000)) // durasi tidak diketahui
     }
 
     @Test fun `warna bawaan 1_x ikut tema, warna pilihan sendiri tetap`() {

@@ -12,7 +12,8 @@ import id.lirika.contrastOn
 
 /** Warna mana yang sedang diganti. */
 enum class ColorSlot(val title: String, val get: (Settings) -> Int, val pick: (Settings, Int) -> Settings) {
-    TEXT("Warna teks", { it.textColor }, Settings::pickText),
+    TEXT("Warna teks kartu", { it.textColor }, Settings::pickText),
+    REST("Warna baris tidak aktif", { it.restColor }, Settings::pickRest),
     ACCENT("Warna baris aktif", { it.accentColor }, Settings::pickAccent),
     BG("Warna latar", { it.bgColor }, Settings::pickBg),
 }

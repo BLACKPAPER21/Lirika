@@ -69,7 +69,7 @@ class HexSheet(private val screen: Screen, private val slot: ColorSlot, start: I
         val s = slot.pick(Store.settings, c)
         dot.background = screen.dotShape(c)
         sample.background = screen.rounded(s.bgColor, 18)
-        sample.setTextColor(if (slot == ColorSlot.TEXT) s.textColor else s.accentColor)
+        sample.setTextColor(if (slot == ColorSlot.BG) s.accentColor else c)
     }
 
     private fun content() = with(screen) {

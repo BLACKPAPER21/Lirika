@@ -1,5 +1,6 @@
 package id.lirika.ui
 
+import android.animation.ValueAnimator
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -27,7 +28,7 @@ class LookActivity : Screen() {
         out.putInt("tab", tab)
     }
 
-    override fun build(): View = page(header("Tampilan"), column { stack(gamePreview()); stack(tabs(), 15) }) {
+    override fun build(): View = page(header("Tampilan"), column { stack(overlayPreview()); stack(tabs(), 15) }) {
         listOf(words(), backdrop(), effects(), card()).forEachIndexed { i, v ->
             stack(v)
             bind { v.shown = tab == i }
@@ -54,10 +55,8 @@ class LookActivity : Screen() {
     // ---- Teks ----
 
     private fun words() = column {
-        val name = text("", 15f, skin.aksi)
-        stack(row { fill(heading("Warna baris aktif")); side(name) }, 8)
-        bind { name.text = Colors.name(it.accentColor) }
-        stack(swatches(), 12)
+        stack(quickColors(ColorSlot.ACCENT), 8)
+        stack(quickColors(ColorSlot.REST), 20)
         stack(slider("Ukuran teks", 12, 48, " sp", { it.fontSp }) { s, v -> s.copy(fontSp = v) }, 24)
         stack(heading("Perataan"), 12)
         val icons = mapOf(Align.LEFT to R.drawable.lu_align_left, Align.CENTER to R.drawable.lu_align_center,
@@ -65,26 +64,30 @@ class LookActivity : Screen() {
         stack(choices(Align.entries, 3, 7, { it.align }, { s, v -> s.copy(align = v) }) {
             Choice(context, it.label, icons[it], height = 48)
         }, 14)
-        val color = note("")
-        stack(panel(17) { stack(navRow(R.drawable.lu_palette, "Warna teks", color, height = 60) { pickColor(ColorSlot.TEXT) }) }, 25)
-        bind { color.text = Colors.name(it.textColor) }
     }
 
-    private fun swatches() = HorizontalScrollView(this).apply {
+    private fun quickColors(slot: ColorSlot) = column {
+        val name = text("", 15f, skin.aksi)
+        stack(row { fill(heading(slot.title)); side(name) })
+        bind { name.text = Colors.name(slot.get(it)) }
+        stack(swatches(slot), 12)
+    }
+
+    private fun swatches(slot: ColorSlot) = HorizontalScrollView(this).apply {
         isFillViewport = true
         isHorizontalScrollBarEnabled = false
-        addView(swatchRow())
+        addView(swatchRow(slot))
     }
 
-    private fun swatchRow() = row {
+    private fun swatchRow(slot: ColorSlot) = row {
         Colors.quick(skin).forEach { c ->
-            val dot = swatch(c) { Store.set { it.pickAccent(c) } }
+            val dot = swatch(c) { Store.set { slot.pick(it, c) } }
             side(dot, 44, 44)
             fill(View(context), height = 1)
-            bind { dot.mark(it.accentColor == c, c) }
+            bind { dot.mark(slot.get(it) == c, c) }
         }
-        side(swatch(skin.kontrol) { pickColor(ColorSlot.ACCENT) }.apply {
-            contentDescription = "Warna lain"
+        side(swatch(skin.kontrol) { pickColor(slot) }.apply {
+            contentDescription = "${slot.title}: warna lain"
             setImageResource(R.drawable.lu_pipette)
             tint(skin.teks)
         }, 44, 44)
@@ -136,6 +139,10 @@ class LookActivity : Screen() {
                 onTap { Store.set { it.copy(style = Style.RANDOM) } }
             })
         })
+        val off = note("Animasi sistem sedang mati (setelan aksesibilitas atau penghemat baterai), jadi semua efek tampil sebagai Pudar.")
+        off.setTextColor(skin.peringatan)
+        stack(off)
+        bind { off.shown = !ValueAnimator.areAnimatorsEnabled() }
         stack(choices(Style.entries, 4, 6, { it.style }, { s, v -> s.copy(style = v) }) { Choice(context, it.label, height = 48) })
         stack(heading("Partikel"), 22)
         val icons = mapOf(Particles.NONE to R.drawable.lu_ban, Particles.FIREFLY to R.drawable.lu_sparkles,
@@ -154,6 +161,9 @@ class LookActivity : Screen() {
             divider()
             stack(toggle("Tampilkan tulisan Lirika", "Sertakan nama aplikasi di sisi kanan kartu lagu.", { it.showBrand }) { s, v -> s.copy(showBrand = v) })
         }, 14)
+        val color = note("")
+        stack(panel(17) { stack(navRow(R.drawable.lu_palette, ColorSlot.TEXT.title, color, height = 60) { pickColor(ColorSlot.TEXT) }) }, 14)
+        bind { color.text = Colors.name(it.textColor) }
         stack(hint(R.drawable.lu_info, note("Kartu otomatis disembunyikan saat kamu memilih latar Lirik doang.", 16f)), 28)
     }
 }

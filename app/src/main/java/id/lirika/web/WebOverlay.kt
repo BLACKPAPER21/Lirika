@@ -85,6 +85,7 @@ class WebOverlay(private val ctx: Context) {
                     .put("particles", s.particles.name)
                     .put("align", s.align.name.lowercase())
                     .put("text", css(s.textColor))
+                    .put("rest", css(s.restColor))
                     .put("accent", css(s.accentColor))
                     .put("bg", css(s.bgColor))
                     .put("font", s.fontSp)

@@ -48,6 +48,7 @@ class WebTest {
         val o = WebOverlay.stateJson(st, Settings(), 2_000, null)
         assertEquals(6_250, o.getLong("pos"))
         assertEquals(jahat, o.getString("title"))
+        assertEquals("#ff8fb8", WebOverlay.stateJson(st, Settings().pickRest(0xFFFF8FB8.toInt()), 0, null).getJSONObject("cfg").getString("rest"))
         assertEquals("x", o.getJSONArray("lines").getJSONArray(0).getString(1))
         assertFalse(WebOverlay.stateJson(st, Settings(), 2_000, o.getString("rev")).has("lines"))
         assertTrue(WebOverlay.stateJson(st, Settings(), 2_000, "4").has("lines")) // revisi dari sesi lama

@@ -43,6 +43,7 @@
         <activity android:name=".ui.LookActivity" android:exported="false" />
         <activity android:name=".ui.ColorActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ui.CastActivity" android:exported="false" />
+        <activity android:name=".ui.SyncActivity" android:exported="false" />
         <activity android:name=".ui.SettingsActivity" android:exported="false" />
         <activity android:name=".ui.ThemeActivity" android:exported="false" />
 
